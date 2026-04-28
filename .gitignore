@@ -1,0 +1,47 @@
+# ── Gradle ────────────────────────────────────────────────────────────────────
+.gradle/
+build/
+**/build/
+
+# Gradle wrapper — commit the jar so any machine can build without pre-installing Gradle
+!gradle/wrapper/gradle-wrapper.jar
+!gradle/wrapper/gradle-wrapper.properties
+
+# ── Android Studio / IntelliJ ─────────────────────────────────────────────────
+.idea/
+*.iml
+local.properties
+
+# ── Generated / release artifacts ────────────────────────────────────────────
+captures/
+*.apk
+*.aab
+*.ap_
+
+# ── Signing keys — NEVER commit ──────────────────────────────────────────────
+*.jks
+*.keystore
+keystore.properties
+release/
+
+# ── Native build ──────────────────────────────────────────────────────────────
+.externalNativeBuild/
+.cxx/
+
+# ── Google services ───────────────────────────────────────────────────────────
+google-services.json
+GoogleService-Info.plist
+
+# ── Test reports (generated output, not source) ───────────────────────────────
+**/test-results/
+**/reports/
+**/lint-results*
+
+# ── macOS ─────────────────────────────────────────────────────────────────────
+.DS_Store
+.AppleDouble
+__MACOSX/
+
+# ── Windows ───────────────────────────────────────────────────────────────────
+Thumbs.db
+Desktop.ini
