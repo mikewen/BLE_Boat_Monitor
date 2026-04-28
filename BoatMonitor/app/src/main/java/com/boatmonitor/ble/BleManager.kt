@@ -76,23 +76,24 @@ class BleManager(private val context: Context) {
             val rawName = result.device.name ?: ""
             val addr    = result.device.address
 
-            // Name filter: accept devices whose name starts with a known prefix,
-            // or has no name at all (address-only, still advertising our service UUID).
-            val nameMatches = BleConstants.SCAN_NAME_PREFIXES.any { prefix ->
-                rawName.startsWith(prefix, ignoreCase = true)
-            }
-            if (!nameMatches && rawName.isNotBlank()) {
-                Log.d(TAG, "Scan: skipped by name filter -> $rawName ($addr)")
+            // Strict name filter: only accept devices whose advertised name
+            // starts with a known prefix. Nameless devices are skipped —
+            // we have no way to confirm they are ours.
+            val nameMatches = rawName.isNotBlank() &&
+                    BleConstants.SCAN_NAME_PREFIXES.any { prefix ->
+                        rawName.startsWith(prefix, ignoreCase = true)
+                    }
+            if (!nameMatches) {
+                Log.d(TAG, "Scan: skipped ($rawName) $addr")
                 return
             }
 
-            val displayName = rawName.ifBlank { addr }
-            Log.d(TAG, "Scan: found $displayName  RSSI=${result.rssi}")
+            Log.d(TAG, "Scan: found $rawName  RSSI=${result.rssi}")
 
             _scanResults.update { current ->
                 val list = current.toMutableList()
                 val idx  = list.indexOfFirst { it.address == addr }
-                val entry = ScannedDevice(displayName, addr, result.rssi, result.device)
+                val entry = ScannedDevice(rawName, addr, result.rssi, result.device)
                 if (idx >= 0) list[idx] = entry else list += entry
                 list.sortedByDescending { it.rssi }
             }
@@ -263,11 +264,30 @@ class BleManager(private val context: Context) {
         if (raw.size < 9) return
         if (raw[0] != BleConstants.PKT_SENSOR) return
         val buf = ByteBuffer.wrap(raw).order(ByteOrder.LITTLE_ENDIAN)
+        val voltageV   = (buf.getShort(1).toInt() and 0xFFFF) / 100f
+        val currentA   = buf.getShort(3) / 100f
+        val speedKnots = (buf.getShort(5).toInt() and 0xFFFF) / 100f
+        val courseDeg  = (buf.getShort(7).toInt() and 0xFFFF) / 10f
+
+        // Lat / lon present if packet is at least 17 bytes
+        var latDeg: Double? = null
+        var lonDeg: Double? = null
+        if (raw.size >= 17) {
+            val latRaw = buf.getInt(9)
+            val lonRaw = buf.getInt(13)
+            if (latRaw != BleConstants.GPS_INVALID && lonRaw != BleConstants.GPS_INVALID) {
+                latDeg = latRaw / 1_000_000.0
+                lonDeg = lonRaw / 1_000_000.0
+            }
+        }
+
         _sensorData.value = SensorData(
-            voltageV   = (buf.getShort(1).toInt() and 0xFFFF) / 100f,
-            currentA   = buf.getShort(3) / 100f,
-            speedKnots = (buf.getShort(5).toInt() and 0xFFFF) / 100f,
-            courseDeg  = (buf.getShort(7).toInt() and 0xFFFF) / 10f,
+            voltageV   = voltageV,
+            currentA   = currentA,
+            speedKnots = speedKnots,
+            courseDeg  = courseDeg,
+            latDeg     = latDeg,
+            lonDeg     = lonDeg,
         )
     }
 

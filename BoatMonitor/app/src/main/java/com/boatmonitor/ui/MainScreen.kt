@@ -43,20 +43,21 @@ private val TextDim   = Color(0xFF7AADCF)
 
 @Composable
 fun MainScreen(vm: MainViewModel) {
-    val bleState   by vm.bleState.collectAsState()
-    val sensor     by vm.sensorData.collectAsState()
-    val isLogging  by vm.isLogging.collectAsState()
-    val logCount   by vm.logCount.collectAsState()
-    val logPath    by vm.logPath.collectAsState()
+    val bleState    by vm.bleState.collectAsState()
+    val sensor      by vm.sensorData.collectAsState()
+    val isLogging   by vm.isLogging.collectAsState()
+    val logCount    by vm.logCount.collectAsState()
+    val logPath     by vm.logPath.collectAsState()
+    val usePhoneGps by vm.usePhoneGps.collectAsState()
 
     val connected = bleState is BleState.Connected
 
     Surface(color = NavyDeep, modifier = Modifier.fillMaxSize()) {
         Column(
             modifier = Modifier
-                .fillMaxSize()
+                .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp, vertical = 12.dp),
+                .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 88.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             TopBar(bleState, vm::toggleScan)
@@ -86,17 +87,23 @@ fun MainScreen(vm: MainViewModel) {
                 // Row 3 – Power arc gauge
                 PowerArc(sensor.powerW, maxW = 500f,
                     modifier = Modifier.fillMaxWidth().height(130.dp))
+
+                // GPS source toggle
+                GpsSourceCard(
+                    usePhoneGps = usePhoneGps,
+                    gpsSource   = sensor.gpsSource.name,
+                    onToggle    = { vm.setUsePhoneGps(it) }
+                )
             } else {
                 IdlePlaceholder(bleState)
             }
 
-            // Logging controls (always visible when connected)
             if (connected) {
                 LoggingCard(
-                    isLogging  = isLogging,
-                    logCount   = logCount,
-                    logPath    = logPath,
-                    onToggle   = vm::toggleLogging
+                    isLogging = isLogging,
+                    logCount  = logCount,
+                    logPath   = logPath,
+                    onToggle  = vm::toggleLogging
                 )
             }
         }
@@ -328,43 +335,110 @@ fun LoggingCard(
         modifier = Modifier.fillMaxWidth(),
         shape    = RoundedCornerShape(16.dp),
         colors   = CardDefaults.cardColors(containerColor = NavyMid),
-        border   = BorderStroke(1.dp,
-            if (isLogging) Red.copy(alpha = 0.5f) else CyanDim.copy(alpha = 0.3f))
+        border   = BorderStroke(
+            width = if (isLogging) 2.dp else 1.dp,
+            color = if (isLogging) Red.copy(alpha = 0.8f) else Cyan.copy(alpha = 0.4f)
+        )
     ) {
-        Row(
-            Modifier.padding(16.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(if (isLogging) "● LOGGING" else "LOGGING OFF",
-                    color = if (isLogging) Red else TextDim,
-                    fontSize = 13.sp, fontWeight = FontWeight.Bold)
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            // Title row
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    if (isLogging) "● RECORDING" else "CSV LOGGER",
+                    color      = if (isLogging) Red else Cyan,
+                    fontSize   = 14.sp,
+                    fontWeight = FontWeight.Black,
+                    modifier   = Modifier.weight(1f)
+                )
                 if (isLogging)
-                    Text("$logCount samples", color = TextDim, fontSize = 11.sp)
-                logPath?.let {
-                    Text(it.substringAfterLast('/'), color = TextDim,
-                        fontSize = 10.sp, maxLines = 1)
-                }
+                    Text("$logCount samples", color = TextDim, fontSize = 12.sp)
             }
+
+            // Subtitle / hint
+            Text(
+                if (isLogging)
+                    logPath?.substringAfterLast('/') ?: "Logging…"
+                else
+                    "Tap START to record voltage, current, speed & course to a CSV file.\nView files in the Logs tab.",
+                color    = TextDim,
+                fontSize = 11.sp,
+                lineHeight = 16.sp,
+            )
+
+            // Big start/stop button
             Button(
-                onClick = onToggle,
-                colors  = ButtonDefaults.buttonColors(
-                    containerColor = if (isLogging) Red.copy(alpha = 0.2f) else Cyan.copy(alpha = 0.2f)
-                ),
-                shape   = RoundedCornerShape(8.dp)
+                onClick  = onToggle,
+                modifier = Modifier.fillMaxWidth().height(52.dp),
+                shape    = RoundedCornerShape(10.dp),
+                colors   = ButtonDefaults.buttonColors(
+                    containerColor = if (isLogging) Red.copy(alpha = 0.25f)
+                    else Cyan.copy(alpha = 0.25f)
+                )
             ) {
                 Icon(
-                    imageVector = if (isLogging) Icons.Filled.Stop else Icons.Filled.FiberManualRecord,
+                    imageVector = if (isLogging) Icons.Filled.Stop
+                    else Icons.Filled.FiberManualRecord,
                     contentDescription = null,
-                    tint = if (isLogging) Red else Cyan,
-                    modifier = Modifier.size(16.dp)
+                    tint     = if (isLogging) Red else Cyan,
+                    modifier = Modifier.size(20.dp)
                 )
-                Spacer(Modifier.width(4.dp))
-                Text(if (isLogging) "STOP" else "LOG",
-                    color = if (isLogging) Red else Cyan,
-                    fontWeight = FontWeight.Bold)
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    if (isLogging) "STOP LOGGING" else "START LOGGING",
+                    color      = if (isLogging) Red else Cyan,
+                    fontWeight = FontWeight.Black,
+                    fontSize   = 15.sp
+                )
             }
+        }
+    }
+}
+
+// ── GPS source card ───────────────────────────────────────────────────────────
+
+@Composable
+fun GpsSourceCard(
+    usePhoneGps: Boolean,
+    gpsSource:   String,
+    onToggle:    (Boolean) -> Unit,
+) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape    = RoundedCornerShape(16.dp),
+        colors   = CardDefaults.cardColors(containerColor = NavyMid),
+        border   = BorderStroke(1.dp,
+            if (usePhoneGps) Green.copy(alpha = 0.5f) else CyanDim.copy(alpha = 0.3f))
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    "GPS SOURCE",
+                    color = TextDim, fontSize = 11.sp, fontWeight = FontWeight.SemiBold
+                )
+                Text(
+                    if (usePhoneGps) "📱 Phone GPS" else "📡 BLE Device",
+                    color = if (usePhoneGps) Green else Cyan,
+                    fontSize = 14.sp, fontWeight = FontWeight.Bold
+                )
+                Text(
+                    if (usePhoneGps) "Speed & course from phone location"
+                    else "Speed & course from BLE device",
+                    color = TextDim, fontSize = 10.sp
+                )
+            }
+            Switch(
+                checked         = usePhoneGps,
+                onCheckedChange = onToggle,
+                colors = SwitchDefaults.colors(
+                    checkedThumbColor   = Green,
+                    checkedTrackColor   = Green.copy(alpha = 0.3f),
+                    uncheckedThumbColor = Cyan,
+                    uncheckedTrackColor = NavyLight,
+                )
+            )
         }
     }
 }

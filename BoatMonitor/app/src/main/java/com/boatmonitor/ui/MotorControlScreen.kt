@@ -52,9 +52,9 @@ fun MotorControlScreen(vm: MainViewModel) {
     Surface(color = NavyDeep, modifier = Modifier.fillMaxSize()) {
         Column(
             modifier = Modifier
-                .fillMaxSize()
+                .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
-                .padding(16.dp),
+                .padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 88.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             Text("MOTOR CONTROL", color = Cyan,
@@ -178,24 +178,6 @@ fun EscBldcControl(vm: MainViewModel, motorType: MotorType) {
         stbdValue     = stbd,
         onSet         = { p, s -> vm.motor.setDualThrottle(p, s) }
     )
-
-    // Stop both motors immediately (sends AE03 STOP packet + zeros throttle)
-    OutlinedButton(
-        onClick  = { vm.motor.stop() },
-        modifier = Modifier.fillMaxWidth().height(52.dp),
-        shape    = RoundedCornerShape(12.dp),
-        border   = BorderStroke(2.dp, Red.copy(alpha = 0.8f)),
-        colors   = ButtonDefaults.outlinedButtonColors(
-            containerColor = Red.copy(alpha = 0.12f),
-            contentColor   = Red,
-        )
-    ) {
-        Icon(Icons.Filled.Stop, contentDescription = null,
-            tint = Red, modifier = Modifier.size(20.dp))
-        Spacer(Modifier.width(8.dp))
-        Text("STOP MOTORS", color = Red,
-            fontWeight = FontWeight.Black, fontSize = 15.sp)
-    }
 }
 
 // ── Torqeedo ──────────────────────────────────────────────────────────────────
